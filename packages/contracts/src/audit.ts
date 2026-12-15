@@ -9,6 +9,8 @@ export type KitAuditEntityType =
   | 'vault_secret'
   | 'user'
   | 'api_token'
+  /** A token that belongs to a user and acts with their role; the entry's actor is that user. */
+  | 'personal_token'
   | 'oidc_settings'
   /** Security changes on a user account: password, two-factor, SSO link. */
   | 'user-security'
@@ -30,4 +32,6 @@ export interface AuditLogEntry<EntityType extends string = string> {
   entityName: string
   diff: Record<string, unknown> | null
   timestamp: number
+  /** How the actor acted when it was not a session of their own, e.g. `personal token "CI" (#4)`. */
+  via?: string | null
 }

@@ -12,3 +12,6 @@ A Model Context Protocol endpoint for a Fastify app (Streamable HTTP, stateless)
 
 The package knows nothing about what the tools are about; the product supplies them with `defineTool` and the
 authentication with `authenticate`. Depends on: `@better-forge/contracts`.
+
+`authenticate` may throw `McpAuthError` to say why a token is refused (say, that this kind of token is not accepted); the
+caller gets that message with the 401. Any other error is answered with a plain `Unauthorized`.

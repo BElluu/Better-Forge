@@ -30,7 +30,7 @@ const entries = [
     id: 2, timestamp: Date.UTC(2026, 8, 1, 11), userEmail: 'owner@example.test', action: 'create',
     entityType: 'vault_secret', entityName: 'db-login', diff: { name: 'db-login', type: 'userpass', note: null },
   },
-  { id: 3, timestamp: Date.UTC(2026, 8, 1, 10), userEmail: 'ops@example.test', action: 'delete', entityType: 'user', entityName: 'old@example.test', diff: null },
+  { id: 3, timestamp: Date.UTC(2026, 8, 1, 10), userEmail: 'ops@example.test', action: 'delete', entityType: 'user', entityName: 'old@example.test', diff: null, via: 'personal token "CI" (#4)' },
   { id: 4, timestamp: Date.UTC(2026, 8, 1, 9), userEmail: 'ops@example.test', action: 'delete', entityType: 'legacy_thing', entityName: 'X', diff: {} },
 ]
 
@@ -63,6 +63,12 @@ describe('AuditLogPage', () => {
     expect(screen.getByText('2 fields changed')).toBeInTheDocument()
     expect(screen.getAllByText('Delete', { selector: 'span' })).toHaveLength(2)
     expect(api.get).toHaveBeenCalledWith('/admin/audit?page=1&limit=50')
+  })
+
+  it('says through which token an entry was made, and only then', async () => {
+    renderPage()
+    expect(await screen.findByText('via personal token "CI" (#4)')).toBeInTheDocument()
+    expect(screen.getAllByText(/^via /)).toHaveLength(1)
   })
 
   it('expands an update into a before/after diff and a create into a snapshot', async () => {

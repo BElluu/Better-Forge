@@ -39,13 +39,14 @@ export function createApiTokens(ctx: AuthOptions) {
     return row
   }
 
-  const windows = new Map<number, { startedAt: number; count: number }>()
+  const windows = new Map<string, { startedAt: number; count: number }>()
 
-  /** Fixed-window limit per token, so one runaway script cannot starve the API. Returns false once the budget is spent. */
-  function consumeApiTokenBudget(tokenId: number, now = Date.now()): boolean {
-    const current = windows.get(tokenId)
+  /** Fixed-window limit per token (`personal:<id>` for a personal token, as ids of the two kinds overlap), so one runaway script cannot starve the API. Returns false once the budget is spent. */
+  function consumeApiTokenBudget(tokenId: string | number, now = Date.now()): boolean {
+    const key = String(tokenId)
+    const current = windows.get(key)
     if (!current || now - current.startedAt >= RATE_WINDOW_MS) {
-      windows.set(tokenId, { startedAt: now, count: 1 })
+      windows.set(key, { startedAt: now, count: 1 })
       return true
     }
     current.count += 1

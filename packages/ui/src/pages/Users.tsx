@@ -5,6 +5,8 @@ import { ConfirmIdentityModal } from '../components/ConfirmIdentityModal'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { CopyButton } from '../components/CopyButton'
 import { ResetTwoFactorModal } from '../components/ResetTwoFactorModal'
+import { ALL_PERSONAL_TOKENS_PATH, type PersonalToken } from '../pages/PersonalTokens'
+import { UserPersonalTokensModal } from '../components/UserPersonalTokens'
 import { SingleSignOnModal, type SsoSectionEntry } from '../components/SingleSignOnModal'
 import { useSsoConfirmation } from '../components/SsoConfirmation'
 import { Alert, EmptyStateLink, EmptyTableRow, ErrorState, LoadingState, PageContainer, PageHeader, useToast, DataTable, DataTh, useTableSort } from '../components/ui'
@@ -35,6 +37,8 @@ export interface UsersPageProps {
   actions?: readonly UsersPageAction[]
   /** The application's own sections of the Single sign-on dialog (say, who gets an account on a first sign-in), saved with it. The first one opens first. */
   ssoSections?: readonly SsoSectionEntry[]
+  /** The application has personal tokens: each user with some gets a button that lists them, to revoke. */
+  personalTokens?: boolean
 }
 
 function errorMessage(err: unknown, fallback: string) {
@@ -43,7 +47,7 @@ function errorMessage(err: unknown, fallback: string) {
 
 const ROW_ACTION = 'w-8 h-8 flex items-center justify-center rounded-lg transition-colors text-xs focus-ring'
 
-export default function UsersPage({ roles: ROLES, roleRank: ROLE_RANK, defaultRole, actions = [], ssoSections }: UsersPageProps) {
+export default function UsersPage({ roles: ROLES, roleRank: ROLE_RANK, defaultRole, actions = [], ssoSections, personalTokens = false }: UsersPageProps) {
   const roleLabel = (role: string) => ROLES.find((r) => r.value === role)?.label ?? role
   const qc = useQueryClient()
   const ssoConfirmation = useSsoConfirmation()
@@ -60,10 +64,16 @@ export default function UsersPage({ roles: ROLES, roleRank: ROLE_RANK, defaultRo
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null)
   const [twoFactorResetTarget, setTwoFactorResetTarget] = useState<User | null>(null)
   const [message, setMessage] = useState('')
+  const [tokensOf, setTokensOf] = useState<User | null>(null)
 
   const { data: users = [], isLoading, isError, refetch } = useQuery<User[]>({
     queryKey: ['users'],
     queryFn: () => api.get('/admin/users'),
+  })
+  const { data: userTokens = [] } = useQuery<PersonalToken[]>({
+    queryKey: ['user-personal-tokens'],
+    queryFn: () => api.get(ALL_PERSONAL_TOKENS_PATH),
+    enabled: personalTokens,
   })
   const { rows: sortedUsers, sort } = useTableSort(users, {
     email: (u) => u.email,
@@ -346,6 +356,20 @@ export default function UsersPage({ roles: ROLES, roleRank: ROLE_RANK, defaultRo
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
+                      {personalTokens && userTokens.some((token) => token.userId === user.id) && (
+                        <button
+                          type="button"
+                          onClick={() => setTokensOf(user)}
+                          title={uiText('Personal tokens')}
+                          aria-label={`Personal tokens of ${user.email}`}
+                          className={ROW_ACTION}
+                          style={{ color: 'var(--m3-secondary)' }}
+                          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--m3-surface-container-high)'; e.currentTarget.style.color = 'var(--m3-on-surface)' }}
+                          onMouseLeave={(e) => { e.currentTarget.style.background = ''; e.currentTarget.style.color = 'var(--m3-secondary)' }}
+                        >
+                          <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '16px' }}>key</span>
+                        </button>
+                      )}
                       {!!user.twoFactorEnabled && currentUser?.userId !== user.id && (
                         <button
                           type="button"
@@ -401,6 +425,9 @@ export default function UsersPage({ roles: ROLES, roleRank: ROLE_RANK, defaultRo
             </tbody>
           </DataTable>
         </div>
+      )}
+      {tokensOf && (
+        <UserPersonalTokensModal email={tokensOf.email} tokens={userTokens.filter((token) => token.userId === tokensOf.id)} onClose={() => setTokensOf(null)} />
       )}
       {identityPrompt && <ConfirmIdentityModal {...identityPrompt} onClose={() => setIdentityPrompt(null)} />}
       {deleteTarget && (

@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import { VAULT_USE_SCOPE, type TokenPreset, type TokenResource } from '@better-forge/contracts'
+import { type TokenPreset, type TokenResource } from '@better-forge/contracts'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { uiConfig } from '../config'
@@ -7,6 +7,7 @@ import { ConfirmIdentityModal } from '../components/ConfirmIdentityModal'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { ModalFooter, ModalHeader, ModalShell } from '../components/ModalShell'
 import { CopyButton } from '../components/CopyButton'
+import { TokenPermissions, permissionLabels, tokenErrorMessage } from '../components/TokenPermissions'
 import { Alert, EmptyStateLink, EmptyTableRow, ErrorState, LoadingState, PageContainer, PageHeader, useToast, DataTable, DataTh, useTableSort } from '../components/ui'
 import { formatDate } from '../lib/dateFormat'
 import { uiText } from '../config'
@@ -29,23 +30,6 @@ const EXPIRIES = [
   { value: '365', label: '1 year' },
   { value: 'never', label: 'Never expires' },
 ]
-
-const read = (key: string) => `${key}:read`
-const write = (key: string) => `${key}:write`
-
-/** What a token may do, for the list: each part with its highest level, the vault permission last. */
-function permissionLabels(scopes: string[], resources: readonly TokenResource[]): string[] {
-  const labels = resources.flatMap((resource) => {
-    if (scopes.includes(write(resource.key))) return [`${resource.label} · write`]
-    if (scopes.includes(read(resource.key))) return [`${resource.label} · read`]
-    return []
-  })
-  return scopes.includes(VAULT_USE_SCOPE) ? [...labels, 'Vault secrets'] : labels
-}
-
-function errorMessage(err: unknown, fallback: string) {
-  return err instanceof Error && err.message ? err.message : fallback
-}
 
 function expiry(token: ApiToken) {
   if (token.expiresAt === null) return 'Never'
@@ -100,29 +84,13 @@ export default function ApiTokensPage({ resources, presets, actions }: { resourc
     },
     onError: (err) => {
       setRevokeTarget(null)
-      toast.error(errorMessage(err, uiText('Failed to revoke token')))
+      toast.error(tokenErrorMessage(err, uiText('Failed to revoke token')))
     },
   })
 
   function openCreate() {
     setShowCreate(true)
     setCreated(null)
-  }
-
-  /** Writing a part includes reading it, so ticking Write ticks Read and unticking Read unticks Write. */
-  function toggle(scope: string, on: boolean) {
-    setScopes((current) => {
-      const next = new Set(current)
-      const [key, level] = scope.split(':') as [string, string]
-      if (on) {
-        next.add(scope)
-        if (level === 'write') next.add(read(key))
-      } else {
-        next.delete(scope)
-        if (level === 'read') next.delete(write(key))
-      }
-      return [...next]
-    })
   }
 
   const canCreate = name.trim().length > 0 && scopes.length > 0
@@ -169,70 +137,7 @@ export default function ApiTokensPage({ resources, presets, actions }: { resourc
             </select>
           </div>
 
-          <fieldset className="mt-4">
-            <legend className="text-xs mb-1.5" style={{ color: 'var(--m3-secondary)' }}>{uiText('Permissions')}</legend>
-            <div className="flex flex-wrap gap-2 mb-3">
-              {presets.map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  title={preset.description}
-                  onClick={() => setScopes([...preset.scopes])}
-                  className="btn btn-secondary btn-sm"
-                >
-                  {preset.label}
-                </button>
-              ))}
-              <button type="button" onClick={() => setScopes([])} className="btn btn-ghost btn-sm">{uiText('Clear')}</button>
-            </div>
-            <div className="rounded-xl overflow-x-auto" style={{ border: '1px solid var(--m3-outline-variant)' }}>
-              <table className="w-full min-w-[480px] text-sm">
-                <thead>
-                  <tr style={{ background: 'var(--m3-surface-container)' }}>
-                    <th className="px-4 py-2 text-left font-mono text-xs uppercase tracking-wider" style={{ color: 'var(--m3-secondary)' }}>{uiText('Part')}</th>
-                    <th className="px-4 py-2 w-20 font-mono text-xs uppercase tracking-wider" style={{ color: 'var(--m3-secondary)' }}>{uiText('Read')}</th>
-                    <th className="px-4 py-2 w-20 font-mono text-xs uppercase tracking-wider" style={{ color: 'var(--m3-secondary)' }}>{uiText('Write')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {resources.map((resource, index) => (
-                    <tr key={resource.key} style={{ borderTop: index > 0 ? '1px solid var(--m3-outline-variant)' : 'none' }}>
-                      <td className="px-4 py-2">
-                        <span style={{ color: 'var(--m3-on-surface)' }}>{resource.label}</span>
-                        <span className="block text-xs" style={{ color: 'var(--m3-secondary)' }}>{resource.description}</span>
-                      </td>
-                      {(['read', 'write'] as const).map((level) => (
-                        <td key={level} className="px-4 py-2 text-center">
-                          {resource.levels.includes(level) && (
-                            <input
-                              type="checkbox"
-                              aria-label={`${resource.label} ${level}`}
-                              checked={scopes.includes(`${resource.key}:${level}`)}
-                              onChange={(e) => toggle(`${resource.key}:${level}`, e.target.checked)}
-                            />
-                          )}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <label className="flex items-start gap-3 mt-3 text-sm" style={{ color: 'var(--m3-on-surface)' }}>
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={scopes.includes(VAULT_USE_SCOPE)}
-                onChange={(e) => toggle(VAULT_USE_SCOPE, e.target.checked)}
-              />
-              <span>
-                Use vault secrets
-                <span className="block text-xs" style={{ color: 'var(--m3-secondary)' }}>
-                  Lets the token attach a vault secret to {uiConfig().texts.tokenVaultTargets}, or change one that already uses a vault. Without it the token cannot read or use credentials from a vault.
-                </span>
-              </span>
-            </label>
-          </fieldset>
+          <TokenPermissions resources={resources} presets={presets} scopes={scopes} onChange={setScopes} />
 
         </div>
 

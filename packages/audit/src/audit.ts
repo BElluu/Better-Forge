@@ -11,6 +11,8 @@ export const DEFAULT_SENSITIVE_KEYS = /(password|secret|token|authorization|cook
 export interface Actor {
   userId: number
   userEmail: string
+  /** How the actor acted, when not in a session of their own. */
+  via?: string
 }
 
 export interface AuditOptions {
@@ -66,9 +68,15 @@ export function createAudit(options: AuditOptions) {
     return redactObj(obj)
   }
 
-  /** Audit actor for an authenticated identity; an API token appears under its own name, with user id 0 (no user). */
-  function actor(identity: { userId: number; email: string }): Actor {
-    return { userId: identity.userId, userEmail: identity.email }
+  /**
+   * Audit actor for an authenticated identity. An API token appears under its own name, with user id 0 (no user); a
+   * personal token appears as its user, with `via` naming the token.
+   */
+  function actor(identity: { userId: number; email: string; apiToken?: { id?: number; name?: string; kind?: string; scopes?: readonly string[] } }): Actor {
+    const token = identity.apiToken
+    const who: Actor = { userId: identity.userId, userEmail: identity.email }
+    if (token?.kind === 'personal') who.via = `personal token "${token.name}" (#${token.id})`
+    return who
   }
 
   /**
@@ -93,6 +101,7 @@ export function createAudit(options: AuditOptions) {
         entityName,
         diff: diff ? JSON.stringify(redactObj(diff)) : null,
         timestamp: Date.now(),
+        via: who.via ?? null,
       })
     } catch (err) {
       console.error('[audit] write failed:', err)

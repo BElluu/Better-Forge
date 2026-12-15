@@ -8,6 +8,7 @@ import type { AuthOptions } from './context.js'
 import type { Sessions } from './sessions.js'
 import type { TwoFactor } from './twoFactor.js'
 import type { IdentityConfirmation } from './identityConfirmation.js'
+import type { PersonalTokens } from './personalTokens.js'
 
 function generateTempPassword(): string {
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
@@ -16,11 +17,12 @@ function generateTempPassword(): string {
   return result
 }
 
-export function createUserRoutes(ctx: AuthOptions, parts: { sessions: Sessions; twoFactor: TwoFactor; identityConfirmation: IdentityConfirmation }) {
+export function createUserRoutes(ctx: AuthOptions, parts: { sessions: Sessions; twoFactor: TwoFactor; identityConfirmation: IdentityConfirmation; personalTokens: PersonalTokens }) {
   const { db, roles, audit } = ctx
   const { revokeUserSessions } = parts.sessions
   const { resetTwoFactor } = parts.twoFactor
   const { confirmIdentity } = parts.identityConfirmation
+  const { revokeUserPersonalTokens } = parts.personalTokens
 
   // These routes act on accounts and sign-ins, so a hijacked session alone must not be enough.
   const sensitive = { config: { rateLimit: ctx.rateLimits.sensitiveAction } }
@@ -97,6 +99,8 @@ export function createUserRoutes(ctx: AuthOptions, parts: { sessions: Sessions; 
         mustChangePassword: 1,
       }).where(eq(users.id, id))
       await revokeUserSessions(id)
+      // A token that outlives a reset would keep what the reset was meant to end.
+      await revokeUserPersonalTokens(id, audit.actor(actor), 'password_reset')
       audit.write(audit.actor(actor), 'update', 'user', id, user.email,
         { action: 'password_reset' })
       return { temporaryPassword }
@@ -116,6 +120,7 @@ export function createUserRoutes(ctx: AuthOptions, parts: { sessions: Sessions; 
       if (!target) return reply.code(404).send({ error: 'User not found' })
       if (!target.totpEnabled) return reply.code(409).send({ error: 'Two-factor authentication is not enabled for this user' })
       if (!await resetTwoFactor(id)) return reply.code(409).send({ error: 'Two-factor authentication is already disabled' })
+      await revokeUserPersonalTokens(id, audit.actor(actor), 'two_factor_reset')
 
       await audit.write(
         audit.actor(actor),
@@ -131,6 +136,8 @@ export function createUserRoutes(ctx: AuthOptions, parts: { sessions: Sessions; 
       if (actor.userId === id) return reply.code(400).send({ error: 'Cannot delete your own account' })
       const existing = (await db.select().from(users).where(eq(users.id, id)))[0]
       await revokeUserSessions(id)
+      // The cascade would remove the tokens too, but silently; each gets an audit entry like in a reset.
+      await revokeUserPersonalTokens(id, audit.actor(actor), 'user_deleted')
       await db.delete(users).where(eq(users.id, id))
       if (existing) {
         audit.write(audit.actor(actor), 'delete', 'user', id, existing.email,

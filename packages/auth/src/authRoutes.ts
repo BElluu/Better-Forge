@@ -11,6 +11,7 @@ import type { AuthOptions, SignInOutcome } from './context.js'
 import type { AuthIdentity, AuthMethod, Sessions } from './sessions.js'
 import type { Middleware } from './middleware.js'
 import type { TwoFactor } from './twoFactor.js'
+import type { PersonalTokens } from './personalTokens.js'
 import type { IdentityConfirmation } from './identityConfirmation.js'
 import type { CredentialDenialCode, SignInAudit, SignInMethod } from './signInAudit.js'
 import type { OidcSettings } from './oidcSettings.js'
@@ -44,7 +45,9 @@ export function createSignInRoutes(ctx: AuthOptions, parts: {
   signInAudit: SignInAudit
   oidcSettings: OidcSettings
   oidc: Oidc
+  personalTokens: PersonalTokens
 }) {
+  const { revokeUserPersonalTokens } = parts.personalTokens
   const { db, audit, secretBox, cookies, urls, basePath, totpIssuer } = ctx
   const returnTargets = ctx.returnTargets ?? []
   const hooks = ctx.hooks ?? {}
@@ -344,6 +347,7 @@ export function createSignInRoutes(ctx: AuthOptions, parts: {
     app.post('/logout-all', { preHandler: requireAuth, config: ALLOW_PENDING_PASSWORD_CHANGE }, async (req, reply) => {
       const identity = requestIdentity(req)
       await revokeUserSessions(identity.userId)
+      await revokeUserPersonalTokens(identity.userId, audit.actor(identity), 'logout_all')
       clearAuthCookies(reply)
       return reply.code(204).send()
     })
@@ -374,6 +378,8 @@ export function createSignInRoutes(ctx: AuthOptions, parts: {
         { passwordChanged: true },
       )
       await revokeUserSessions(user.id)
+      // Whoever had the old password may have made a token with it; changing it ends those too.
+      await revokeUserPersonalTokens(user.id, audit.actor(identity), 'password_change')
       const updated = { ...user, passwordHash, mustChangePassword: 0 }
       // An SSO user setting a password stays in an SSO session.
       return finishLogin(app, reply, updated, identity.authMethod)
@@ -439,6 +445,7 @@ export function createSignInRoutes(ctx: AuthOptions, parts: {
       }
       await db.update(users).set({ totpSecret: null, totpEnabled: 0, totpRecoveryCodes: null }).where(eq(users.id, user.id))
       await revokeUserSessions(user.id, identity.sessionId)
+      await revokeUserPersonalTokens(user.id, audit.actor(identity), 'two_factor_disabled')
       await audit.write(
         { userId: identity.userId, userEmail: identity.email },
         'update', 'user-security', identity.userId, identity.email,

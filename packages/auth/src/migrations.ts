@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import type { MigrationStep } from '@better-forge/db'
 
-/** Users, sign-in sessions, SSO settings and API tokens. Steps run in this order. */
+/** Users, sign-in sessions, SSO settings, API tokens and personal tokens. Steps run in this order. */
 export const authMigrations: readonly MigrationStep[] = [
   { kind: 'exec', sql: `
 CREATE TABLE IF NOT EXISTS users (
@@ -54,6 +54,21 @@ CREATE TABLE IF NOT EXISTS api_tokens (
   last_used_at INTEGER,
   scopes TEXT NOT NULL
 );
+` },
+  { kind: 'exec', sql: `
+CREATE TABLE IF NOT EXISTS personal_tokens (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  prefix TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  last_used_at INTEGER,
+  scopes TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_personal_tokens_user ON personal_tokens(user_id);
 ` },
   { kind: 'column', sql: `ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0`, desc: 'users.must_change_password' },
   { kind: 'column', sql: `ALTER TABLE users ADD COLUMN totp_secret TEXT`, desc: 'users.totp_secret' },

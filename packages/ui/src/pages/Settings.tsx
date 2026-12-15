@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, clearSession, getCurrentUser, setSession, type AuthUser } from '../api/client'
 import { uiConfig } from '../config'
@@ -16,7 +16,7 @@ interface TwoFactorSetup {
   setupToken: string
 }
 
-export default function SettingsPage() {
+export default function SettingsPage({ actions }: { /** Buttons in the page header, for what a product adds to the account. */ actions?: ReactNode } = {}) {
   const datePrefs = useDatePrefs()
   const navigate = useNavigate()
   const currentUser = getCurrentUser()
@@ -120,7 +120,7 @@ export default function SettingsPage() {
 
   return (
     <PageContainer>
-      <PageHeader title={uiText('Settings')} subtitle="Manage your account and sign-in security" />
+      <PageHeader title={uiText('Settings')} subtitle="Manage your account and sign-in security" actions={actions} />
 
       {(error || message) && (
         <Alert tone={error ? 'error' : 'success'} className="max-w-2xl">{error || message}</Alert>

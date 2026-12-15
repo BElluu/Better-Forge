@@ -54,6 +54,16 @@ export interface RateLimitConfig {
   timeWindow: string | number
 }
 
+export interface PersonalTokensOptions {
+  /** Prefix of a personal token. It must not start with the API token prefix, nor the other way round. */
+  prefix: string
+  /**
+   * What a role may give a token (permissions of the token catalogue). Asked on every request, so a role that is
+   * changed or lowered takes effect at once; a role with no permissions cannot have a token.
+   */
+  roleScopes: (role: string) => readonly string[]
+}
+
 /**
  * Everything the auth module needs from the application. All of it is passed in: the module reads no globals, so
  * two applications (or two tests) can each have their own.
@@ -70,6 +80,8 @@ export interface AuthOptions {
   cookies: { session: string; csrf: string; oidcFlow: string; twoFactorChallenge: string }
   /** Prefix that tells an API token from a session token in a Bearer header. */
   apiTokenPrefix: string
+  /** Tokens that belong to a user. Without it the module has none: no such token is accepted and its routes are not usable. */
+  personalTokens?: PersonalTokensOptions
   /** Name an authenticator app shows next to the account. */
   totpIssuer: string
   /** Where the sign-in routes are mounted. The cookie paths and the SSO callback derive from it. */

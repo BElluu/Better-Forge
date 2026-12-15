@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, getCurrentUser } from '../api/client'
@@ -172,5 +172,45 @@ describe('UsersPage roles', () => {
     renderPage()
     const group = await screen.findByRole('group', { name: 'Role for viewer@example.test' })
     expect(group.querySelector('[aria-pressed="true"]')).toHaveTextContent('Viewer')
+  })
+})
+
+describe('UsersPage personal tokens', () => {
+  const tokens = [
+    { id: 11, userId: 3, userEmail: 'viewer@example.test', name: 'Laptop', prefix: 'bsppat_Ab12Cd', scopes: ['monitors:read'], createdAt: 1, expiresAt: Date.now() + 86_400_000, lastUsedAt: null },
+  ]
+
+  function renderWithTokens(personalTokens: boolean) {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(<QueryClientProvider client={queryClient}><UsersPage roles={roles} roleRank={roleRank} defaultRole="branding" personalTokens={personalTokens} /></QueryClientProvider>)
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(getCurrentUser).mockReturnValue({ userId: 1, email: 'admin@example.test', role: 'admin', mustChangePassword: false, twoFactorEnabled: false })
+    vi.mocked(api.get).mockImplementation(async (path: string) => path === '/admin/user-personal-tokens' ? tokens : [
+      { id: 1, email: 'admin@example.test', role: 'admin', pendingTemporaryPassword: false, ssoLinked: false, twoFactorEnabled: 0, createdAt: 1 },
+      { id: 3, email: 'viewer@example.test', role: 'viewer', pendingTemporaryPassword: false, ssoLinked: false, twoFactorEnabled: 0, createdAt: 1 },
+    ])
+  })
+
+  it('lets an administrator open the tokens of a user who has some, and revoke one', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.delete).mockResolvedValueOnce(undefined)
+    renderWithTokens(true)
+
+    expect(screen.queryByRole('button', { name: 'Personal tokens of admin@example.test' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Personal tokens of viewer@example.test' }))
+    expect(screen.getByText(/bsppat_Ab12Cd…/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Revoke Laptop' }))
+    await user.click(within(screen.getByRole('dialog', { name: /Revoke token/ })).getByRole('button', { name: 'Revoke' }))
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/admin/user-personal-tokens/11'))
+  })
+
+  it('asks for no tokens and shows no button when the application has none', async () => {
+    renderWithTokens(false)
+    await screen.findByText('viewer@example.test')
+    expect(api.get).not.toHaveBeenCalledWith('/admin/user-personal-tokens')
+    expect(screen.queryByRole('button', { name: /Personal tokens of/ })).not.toBeInTheDocument()
   })
 })

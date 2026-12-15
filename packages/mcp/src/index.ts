@@ -1,4 +1,4 @@
-export { registerMcpEndpoint } from './endpoint.js'
+export { McpAuthError, registerMcpEndpoint } from './endpoint.js'
 export type { McpCaller, McpEndpointOptions } from './endpoint.js'
 export { crossSiteProblem } from './guard.js'
 export { boundedJson, cleanDeep, cleanText, McpToolError } from './output.js'

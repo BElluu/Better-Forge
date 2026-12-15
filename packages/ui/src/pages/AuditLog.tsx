@@ -293,8 +293,15 @@ export default function AuditLogPage({ entities }: { entities: AuditEntities }) 
                     </span>
 
                     {/* User */}
-                    <span className="text-sm truncate" style={{ color: 'var(--m3-on-surface)' }} title={entry.userEmail}>
-                      {entry.userEmail}
+                    <span className="min-w-0">
+                      <span className="block text-sm truncate" style={{ color: 'var(--m3-on-surface)' }} title={entry.userEmail}>
+                        {entry.userEmail}
+                      </span>
+                      {entry.via && (
+                        <span className="block text-xs truncate" style={{ color: 'var(--m3-secondary)' }} title={`via ${entry.via}`}>
+                          via {entry.via}
+                        </span>
+                      )}
                     </span>
 
                     {/* Action badge */}
