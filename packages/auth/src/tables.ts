@@ -43,6 +43,23 @@ export const apiTokens = sqliteTable('api_tokens', {
   scopes: text('scopes').notNull(),
 })
 
+/**
+ * Bearer credentials that belong to a user (deleted with them) and act with that user's role. Like an API token only
+ * the SHA-256 is stored, but a personal token always expires.
+ */
+export const personalTokens = sqliteTable('personal_tokens', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  prefix: text('prefix').notNull(),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  lastUsedAt: integer('last_used_at'),
+  /** JSON list of what the token may do; at most what the user's role allows at the time of the request. */
+  scopes: text('scopes').notNull(),
+})
+
 export const oidcSettings = sqliteTable('oidc_settings', {
   id: integer('id').primaryKey(),
   enabled: integer('enabled').notNull().default(0),

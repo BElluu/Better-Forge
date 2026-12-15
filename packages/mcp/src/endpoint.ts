@@ -13,6 +13,9 @@ export interface McpCaller {
   scopes: readonly string[]
 }
 
+/** Thrown by `authenticate` to refuse a caller with a reason the caller sees (say, that this kind of token is not accepted). */
+export class McpAuthError extends Error {}
+
 export interface McpEndpointOptions {
   /** Path of the endpoint. */
   path: string
@@ -21,7 +24,7 @@ export interface McpEndpointOptions {
   /** Shown to the agent once, when it connects. Static text; nothing that came from the data belongs here. */
   instructions: string
   tools: readonly McpTool[]
-  /** The caller behind a `Bearer` token, or null. Cookies are never looked at: a browser must not be able to use this endpoint. */
+  /** The caller behind a `Bearer` token, or null; throw `McpAuthError` to say why a token is refused. Cookies are never looked at: a browser must not be able to use this endpoint. */
   authenticate(req: FastifyRequest): Promise<McpCaller | null>
   /** Whether the endpoint answers at all. Asked first on every request: when false it is indistinguishable from a path that does not exist. */
   enabled(): boolean | Promise<boolean>
@@ -132,8 +135,9 @@ export function registerMcpEndpoint(app: FastifyInstance, options: McpEndpointOp
     if (Array.isArray(req.body)) return reply.code(400).send({ error: 'Batched requests are not accepted' })
 
     let caller: McpCaller | null = null
-    try { caller = await options.authenticate(req) } catch { /* not signed in */ }
-    if (!caller) return reply.code(401).header('www-authenticate', 'Bearer realm="mcp"').send({ error: 'Unauthorized' })
+    let reason = 'Unauthorized'
+    try { caller = await options.authenticate(req) } catch (error) { if (error instanceof McpAuthError) reason = error.message }
+    if (!caller) return reply.code(401).header('www-authenticate', 'Bearer realm="mcp"').send({ error: reason })
 
     // Not knowing is not allowing.
     let allowChanges = false

@@ -32,6 +32,7 @@ export {
   ssoConfirmChannel, SsoConfirmationNote, isSsoConfirmationRequired, isSsoSession, useSsoConfirmation, type SsoConfirmationState,
 } from './components/SsoConfirmation'
 export { default as ApiTokensPage } from './pages/ApiTokens'
+export { default as PersonalTokensPage, type PersonalToken } from './pages/PersonalTokens'
 export { default as AuditLogPage, type AuditEntities } from './pages/AuditLog'
 export { default as UsersPage, type UserRole, type UsersPageAction, type UsersPageProps } from './pages/Users'
 export { ConnectionStringSection, CredentialSection } from './components/CredentialSection'

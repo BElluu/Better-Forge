@@ -10,4 +10,6 @@ export const auditLog = sqliteTable('audit_log', {
   entityName: text('entity_name').notNull(),
   diff: text('diff'),                     // JSON | null
   timestamp: integer('timestamp').notNull(),
+  // Additive column (ALTER TABLE): how the actor acted when it was not a session, e.g. a personal token.
+  via: text('via'),
 })

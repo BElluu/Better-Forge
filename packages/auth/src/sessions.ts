@@ -3,7 +3,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { and, eq, lt, ne } from 'drizzle-orm'
 import { authSessions, users } from './tables.js'
 import type { AuthOptions } from './context.js'
+import type { TokenKind } from '@better-forge/contracts'
 import type { ApiTokens } from './apiTokens.js'
+import type { PersonalTokens } from './personalTokens.js'
 
 const SESSION_SECONDS = 12 * 60 * 60
 
@@ -23,8 +25,12 @@ export interface AuthIdentity {
    * `api-token:<id>`. A token has no role: `role` is a placeholder
    * that lets it through the role checks, and what it may do is decided by `scopes`, checked for every request in
    * authenticateOrReject.
+   *
+   * A personal token (`kind: 'personal'`) belongs to a user: `userId`, `email` and `role` are theirs, `sessionId` is
+   * `personal-token:<id>` and `scopes` are what the token holds and the role still allows, read on every request.
+   * Ids of the two kinds are separate numbers: tell them apart by `kind`.
    */
-  apiToken?: { id: number; name: string; scopes: string[] }
+  apiToken?: { id: number; name: string; scopes: string[]; kind: TokenKind }
 }
 
 export interface AuthenticateOptions {
@@ -41,7 +47,7 @@ interface SessionClaims {
   sessionId: string
 }
 
-export function createSessions(ctx: AuthOptions, apiTokens: ApiTokens) {
+export function createSessions(ctx: AuthOptions, apiTokens: ApiTokens, personalTokens: PersonalTokens) {
   const { db, roles } = ctx
   const hooks = ctx.hooks ?? {}
   const SESSION_COOKIE = ctx.cookies.session
@@ -136,7 +142,24 @@ export function createSessions(ctx: AuthOptions, apiTokens: ApiTokens) {
       mustChangePassword: false,
       twoFactorEnabled: false,
       authMethod: 'password',
-      apiToken: { id: found.id, name: found.name, scopes: parseScopes(found.scopes) },
+      apiToken: { id: found.id, name: found.name, scopes: parseScopes(found.scopes), kind: 'api' },
+    }
+    req.user = identity
+    return identity
+  }
+
+  async function authenticatePersonalToken(req: FastifyRequest, token: string): Promise<AuthIdentity> {
+    const found = await personalTokens.findUsablePersonalToken(token)
+    if (!found) throw new Error('Invalid personal token')
+    const identity: AuthIdentity = {
+      userId: found.user.id,
+      email: found.user.email,
+      role: found.role,
+      sessionId: `personal-token:${found.token.id}`,
+      mustChangePassword: false,
+      twoFactorEnabled: !!found.user.totpEnabled,
+      authMethod: 'password',
+      apiToken: { id: found.token.id, name: found.token.name, scopes: found.scopes, kind: 'personal' },
     }
     req.user = identity
     return identity
@@ -145,9 +168,10 @@ export function createSessions(ctx: AuthOptions, apiTokens: ApiTokens) {
   async function authenticateRequest(req: FastifyRequest, options: AuthenticateOptions = {}): Promise<AuthIdentity> {
     const token = requestToken(req)
     if (!token) throw new Error('Missing session')
-    if (isApiToken(token)) {
+    const personal = personalTokens.isPersonalToken(token)
+    if (personal || isApiToken(token)) {
       if (!options.allowApiToken) throw new Error(API_TOKEN_NOT_ACCEPTED)
-      return authenticateApiToken(req, token)
+      return personal ? authenticatePersonalToken(req, token) : authenticateApiToken(req, token)
     }
     const claims = req.server.jwt.verify<SessionClaims>(token)
     if (!claims.sessionId || !Number.isInteger(claims.userId)) throw new Error('Invalid session')

@@ -78,7 +78,7 @@ export function createMiddleware(sessions: Sessions, apiTokens: ApiTokens) {
       return null
     }
     // Only a request that just authenticated spends budget; the later hooks of the same request reuse the identity.
-    if (identity.apiToken && !existing && !consumeApiTokenBudget(identity.apiToken.id)) {
+    if (identity.apiToken && !existing && !consumeApiTokenBudget(identity.apiToken.kind === 'personal' ? `personal:${identity.apiToken.id}` : identity.apiToken.id)) {
       reply.code(429).header('retry-after', '60').send({ error: 'Too many requests' })
       return null
     }

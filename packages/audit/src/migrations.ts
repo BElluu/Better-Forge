@@ -17,4 +17,5 @@ CREATE TABLE IF NOT EXISTS audit_log (
 CREATE INDEX IF NOT EXISTS idx_audit_log_timestamp ON audit_log(timestamp DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_log_user ON audit_log(user_id);
 ` },
+  { kind: 'column', sql: `ALTER TABLE audit_log ADD COLUMN via TEXT`, desc: 'audit_log.via' },
 ]

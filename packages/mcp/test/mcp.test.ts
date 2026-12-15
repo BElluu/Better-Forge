@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import Fastify from 'fastify'
 import { z } from 'zod'
-import { boundedJson, cleanDeep, cleanText, crossSiteProblem, defineTool, McpToolError, query, registerMcpEndpoint } from '@better-forge/mcp'
+import { boundedJson, cleanDeep, cleanText, crossSiteProblem, defineTool, McpAuthError, McpToolError, query, registerMcpEndpoint } from '@better-forge/mcp'
 
 const char = (code: number) => String.fromCharCode(code)
 
@@ -105,6 +105,24 @@ describe('the endpoint', () => {
     const response = await app.inject({ method: 'POST', url: '/mcp', headers: { 'content-type': 'application/json' }, payload: {} })
     assert.equal(response.statusCode, 401)
     assert.equal(response.headers['www-authenticate'], 'Bearer realm="mcp"')
+    assert.deepEqual(response.json(), { error: 'Unauthorized' })
+    await app.close()
+  })
+
+  it('tells the caller why a token is refused when authenticate says so, and nothing else', async () => {
+    const app = Fastify({ logger: false })
+    registerMcpEndpoint(app, {
+      path: '/mcp', name: 'test', version: '1.0.0', instructions: 'Static.', tools: [],
+      enabled: () => true, allowChanges: () => true, publicUrl: () => undefined,
+      authenticate: async (req) => {
+        if (req.headers.authorization === 'Bearer old') throw new McpAuthError('Use a personal access token')
+        throw new Error('database detail')
+      },
+    })
+    await app.ready()
+    const call = (authorization: string) => app.inject({ method: 'POST', url: '/mcp', headers: { authorization, 'content-type': 'application/json' }, payload: {} })
+    assert.deepEqual((await call('Bearer old')).json(), { error: 'Use a personal access token' })
+    assert.deepEqual((await call('Bearer other')).json(), { error: 'Unauthorized' })
     await app.close()
   })
 })

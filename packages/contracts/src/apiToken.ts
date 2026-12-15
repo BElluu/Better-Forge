@@ -12,6 +12,13 @@ export interface TokenResource {
   levels: readonly ('read' | 'write')[]
 }
 
+/** The two kinds of token: `api` belongs to the installation, `personal` to one user and acts with that user's role. */
+export type TokenKind = 'api' | 'personal'
+
+/** A personal token expires; these are the days it lives by default and at most. */
+export const PERSONAL_TOKEN_DEFAULT_DAYS = 30
+export const PERSONAL_TOKEN_MAX_DAYS = 365
+
 /** Lets a token set, change or test a configuration that reads a secret from a vault. */
 export const VAULT_USE_SCOPE = 'vault:use'
 
