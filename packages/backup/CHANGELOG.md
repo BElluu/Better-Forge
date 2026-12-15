@@ -1,5 +1,12 @@
 # @better-forge/backup
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [0d7d561]
+  - @better-forge/audit@0.3.0
+
 ## 0.2.0
 
 ### Patch Changes

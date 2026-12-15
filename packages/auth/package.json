@@ -1,6 +1,6 @@
 {
   "name": "@better-forge/auth",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Users, sessions, 2FA, SSO/OIDC, roles, API tokens and sign-in routes.",
   "license": "MIT",
   "repository": {
@@ -58,8 +58,8 @@
     "@fastify/rate-limit": "^10.3.0"
   },
   "dependencies": {
-    "@better-forge/audit": "0.2.0",
-    "@better-forge/contracts": "0.2.0",
+    "@better-forge/audit": "0.3.0",
+    "@better-forge/contracts": "0.3.0",
     "@better-forge/db": "0.2.0"
   },
   "engines": {

@@ -1,5 +1,14 @@
 # @better-forge/notify
 
+## 0.4.2
+
+### Patch Changes
+
+- Updated dependencies [0d7d561]
+  - @better-forge/contracts@0.3.0
+  - @better-forge/audit@0.3.0
+  - @better-forge/vault@0.2.1
+
 ## 0.4.1
 
 ### Patch Changes

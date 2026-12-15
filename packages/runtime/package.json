@@ -1,6 +1,6 @@
 {
   "name": "@better-forge/runtime",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Application bootstrap: Fastify defaults, health, shutdown, update check, app lock and SSE.",
   "license": "MIT",
   "repository": {
